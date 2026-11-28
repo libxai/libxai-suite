@@ -8882,6 +8882,11 @@ body {
 }
 
 
+.whitespace-normal {
+  white-space: normal;
+}
+
+
 .whitespace-nowrap {
   white-space: nowrap;
 }
@@ -12344,6 +12349,20 @@ body {
 
 .group:hover .group-hover\:opacity-80 {
   opacity: 0.8;
+}
+
+
+@media not all and (min-width: 640px) {
+
+
+  .max-sm\:flex-wrap {
+    flex-wrap: wrap;
+  }
+
+
+  .max-sm\:gap-2 {
+    gap: 0.5rem;
+  }
 }
 
 

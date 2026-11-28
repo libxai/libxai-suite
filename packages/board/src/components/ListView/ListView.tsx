@@ -967,8 +967,25 @@ export function ListView({
     return expanded;
   }, [tasks]);
 
+  /*
+   * M-04 (Latty, Yesid 28-nov) · «el nombre de la tarea queda en ~12 caracteres porque la columna "Usuario" ocupa el
+   * espacio». En una pantalla angosta (≤ 640 px) sólo la columna del nombre, a todo el ancho y en dos líneas; el
+   * responsable y la fecha van debajo, en pequeño. En escritorio, como siempre.
+   */
+  const [estrecho, setEstrecho] = useState(() => typeof window !== 'undefined' && !!window.matchMedia?.('(max-width: 640px)').matches);
+  useEffect(() => {
+    const mq = typeof window !== 'undefined' ? window.matchMedia?.('(max-width: 640px)') : null;
+    if (!mq) return undefined;
+    const alCambiar = () => setEstrecho(mq.matches);
+    mq.addEventListener?.('change', alCambiar);
+    return () => mq.removeEventListener?.('change', alCambiar);
+  }, []);
+
   // Get visible columns
-  const visibleColumns = useMemo(() => columns.filter(col => col.visible), [columns]);
+  const visibleColumns = useMemo(
+    () => columns.filter(col => col.visible && (!estrecho || col.type === 'name')),
+    [columns, estrecho],
+  );
 
   // Toggle task expansion - delegates to parent via callback
   const toggleExpand = useCallback((taskId: string) => {
@@ -2192,7 +2209,8 @@ export function ListView({
       {/* Toolbar · 1.9.34: con `config.toolbarContainer`, compacta y en la cabecera de quien la pide */}
       {(() => { const enCabecera = !!config.toolbarContainer; const barra = (
       <div className={enCabecera ? "flex items-center" : cn("flex-shrink-0 px-6 py-4 border-b", isDark ? "border-[#222]" : "border-gray-200")}>
-        <div className={enCabecera ? "flex items-center gap-2" : "flex items-center gap-4"}>
+        {/* M-04 (Latty, Yesid 28-nov) · en el teléfono la barra se salía de la pantalla: se parte en varias líneas */}
+        <div className={enCabecera ? "flex items-center gap-2 max-sm:flex-wrap" : "flex items-center gap-4 max-sm:flex-wrap max-sm:gap-2"}>
           {/*
             * Task count · 1.9.33 (D-5, Yesid): el mismo número de tareas en
             * todas partes. Un padre con subtareas es un contenedor y no cuenta
@@ -2835,6 +2853,8 @@ export function ListView({
                                 ocupar su sitio: el nombre conserva un mínimo y es la etiqueta la que se recorta. */}
                             <span className={cn(
                               "truncate",
+                              /* M-04 · en el teléfono, el nombre en dos líneas */
+                              estrecho && "whitespace-normal line-clamp-2",
                               compacta && "min-w-[5rem] flex-1",
                               task.hasChildren ? "text-[14px] font-bold" : "text-[13px] font-normal",
                               task.progress === 100
@@ -2850,6 +2870,15 @@ export function ListView({
                               )}
                               {task.name}
                             </span>
+                            {/* M-04 · en el teléfono, el responsable y la fecha debajo, en pequeño (sus columnas no caben) */}
+                            {estrecho && !task.hasChildren && ((task.assignees?.length ?? 0) > 0 || task.endDate) && (
+                              <span data-meta-movil className={cn("text-[12px] truncate mt-0.5", isDark ? "text-white/50" : "text-gray-500")}>
+                                {[
+                                  (task.assignees ?? []).map(a => a.name).filter(Boolean).join(', '),
+                                  task.endDate ? new Date(task.endDate).toLocaleDateString(locale === 'es' ? 'es' : 'en', { day: 'numeric', month: 'short' }) : '',
+                                ].filter(Boolean).join(' · ')}
+                              </span>
+                            )}
                             {/* Line 3: First tag badge */}
                             {task.tags?.[0] && (
                               <span

@@ -119,6 +119,11 @@ interface Props {
   agendaPorRango?: boolean;
   /** QA Latty R4 · `false`: la Semana no pinta la capacidad del equipo en horas. */
   mostrarCapacidad?: boolean;
+  /**
+   * M-13 (Latty, Yesid 28-nov) · la vista con la que abre. Por defecto, el Mes, como siempre. En un teléfono la
+   * cuadrícula mensual no deja leer nada: la app la abre en la Agenda.
+   */
+  vistaInicial?: CalView;
 }
 
 // Color por defecto si el proyecto no define uno (paleta del diseño).
@@ -132,7 +137,7 @@ export function CalendarView({
   canReschedule, onReschedule,
   members = [], holidayDates = [], timesheetSettings, onVisibleRangeChange,
   monthMode = 'span', showValues = true, openOnToday = false,
-  currencyCode, agendaPorRango = false, mostrarCapacidad = true,
+  currencyCode, agendaPorRango = false, mostrarCapacidad = true, vistaInicial = 'mes',
 }: Props) {
   /* 1.9.42 · en modo vencimiento, cuántos chips caben por día según el alto real. */
   const semanasRef = useRef<HTMLDivElement>(null);
@@ -146,7 +151,7 @@ export function CalendarView({
     setAltoSemanas(el.clientHeight);
     return () => ro.disconnect();
   });
-  const [view, setView] = useState<CalView>('mes');
+  const [view, setView] = useState<CalView>(vistaInicial);
   /**
    * REQ-07 §2.5 · el mes en el que abre el calendario.
    *

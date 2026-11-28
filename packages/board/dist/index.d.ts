@@ -5729,8 +5729,13 @@ interface Props {
     agendaPorRango?: boolean;
     /** QA Latty R4 · `false`: la Semana no pinta la capacidad del equipo en horas. */
     mostrarCapacidad?: boolean;
+    /**
+     * M-13 (Latty, Yesid 28-nov) · la vista con la que abre. Por defecto, el Mes, como siempre. En un teléfono la
+     * cuadrícula mensual no deja leer nada: la app la abre en la Agenda.
+     */
+    vistaInicial?: CalView;
 }
-declare function CalendarView({ tasks, projectName, projectId, projectColor, locale, themeMode, hourlyRate, money, onMoneyChange, onTaskOpen, toolbarContainer, hiddenViews, mostrarFiltroDeFases, mostrarConmutadorDeDinero, onCreateTask, canReschedule, onReschedule, members, holidayDates, timesheetSettings, onVisibleRangeChange, monthMode, showValues, openOnToday, currencyCode, agendaPorRango, mostrarCapacidad, }: Props): react_jsx_runtime.JSX.Element;
+declare function CalendarView({ tasks, projectName, projectId, projectColor, locale, themeMode, hourlyRate, money, onMoneyChange, onTaskOpen, toolbarContainer, hiddenViews, mostrarFiltroDeFases, mostrarConmutadorDeDinero, onCreateTask, canReschedule, onReschedule, members, holidayDates, timesheetSettings, onVisibleRangeChange, monthMode, showValues, openOnToday, currencyCode, agendaPorRango, mostrarCapacidad, vistaInicial, }: Props): react_jsx_runtime.JSX.Element;
 
 /**
  * Simulación de reprogramación con CPM (Calendario, Sprint 3, regla C5).

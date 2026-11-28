@@ -51,13 +51,23 @@ function getAvatarColor(name: string): string {
 }
 
 export function AssigneesCell({
-  value = [],
+  value: valorRecibido = [],
   availableUsers = [],
   onChange,
   isDark,
   locale,
   disabled = false,
 }: AssigneesCellProps) {
+  /*
+   * BUG-27 (Latty, Yesid 28-nov) · «avatar azul en la Lista y morado en Tablero, Gantt y cabecera». Las asignaciones de
+   * la fila llegaban sin color y se inventaba uno por el nombre; el color de cada persona viene en `availableUsers` (el
+   * mismo que usan las otras vistas). Primero el de la asignación, luego el de la persona; sólo si no hay, el inventado.
+   */
+  const value = valorRecibido.map(a => {
+    if (a.color) return a;
+    const p = availableUsers.find(u => u.name === a.name);
+    return p?.color ? { ...a, color: p.color } : a;
+  });
   const [isOpen, setIsOpen] = useState(false);
 
   const [search, setSearch] = useState('');
