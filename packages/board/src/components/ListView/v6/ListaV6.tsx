@@ -1116,7 +1116,7 @@ export function ListaV6({
       </div>
       {filaDelPanel && (
         <PanelDeTareaV4 fila={filaDelPanel} es={es} cal={cal} hoy={hoy} nombreProyecto={nombreProyecto}
-          cifras={cifras.get(filaDelPanel.t.id)!} estados={estados} nombreEstado={x.st} porId={porId} tarifaDe={tarifaDe} conCosto={conCosto}
+          cifras={cifras.get(filaDelPanel.t.id)!} estados={estados} nombreEstado={x.st} porId={porId} tarifaDe={tarifaDe} tarifaDePersona={tarifaDePersona} conCosto={conCosto}
           onEstado={onGuardarEstado ? (t, e) => void guardarEstado(t, e) : undefined}
           onAvance={onGuardarEstado ? (t, texto) => void guardarAvance(t, texto) : undefined}
           porConfirmar={porConfirmar.has(filaDelPanel.t.id)} errorAvance={errorAvance}

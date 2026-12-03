@@ -18,6 +18,7 @@ import { CalendarioDeFechaV4 } from '../../Gantt/CalendarioDeFechaV4';
 import { fechaCorta } from '../../Gantt/fechaCorta';
 import { EscudoDeRiesgo, nombreDeNivel } from './PuntoDeRiesgo';
 import { SelectorDeResponsables, type PersonaAsignable } from './SelectorDeResponsables';
+import { asignadosDe, costoPlaneadoDeHoja } from './costoPlaneado';
 import { diasDeRetraso, duracionHabil, estaVencida, estadoDeHoja, hojasDe, horasCortas, millones, tieneHijas, type CifrasDeFila, type EstadoV6 } from './reglasDeLaLista';
 import { avanceDeTarea } from '../../../utils/avanceFisico';
 
@@ -46,6 +47,9 @@ export interface AccionesDelPanelV4 {
   cronometro?: { taskId: string; desde: Date } | null;
   /** iniciar o detener el cronómetro en esta tarea (al detenerlo, el tiempo va a la hoja de horas) */
   onCronometro?: (t: Task) => void | Promise<void>;
+  /** Excel 47 (David, Axon, 3-dic) · las horas estimadas de UN responsable en minutos (la app suma el estimado de la tarea);
+   *  sin ella, con 2+ responsables el reparto solo se muestra. `false` si no se pudo (la app dice por qué) */
+  onEstimadoDePersona?: (t: Task, personaId: string, minutos: number) => boolean | void | Promise<boolean | void>;
   /** registrar horas de hoy en la tarea; `false` si no se pudo (la app dice por qué) */
   onRegistrarHoras?: (t: Task, horas: number) => boolean | void | Promise<boolean | void>;
   /** «Abrir en la Lista»: la Lista abre su panel con #t=<wbs> */
@@ -77,6 +81,9 @@ const TXT = {
     restriccion: 'Restricción', restriccionDeFecha: 'Restricción de fecha', ninguna: 'Ninguna', laMueven: 'la mueven sus dependencias',
     terminarEl: (f: string) => `Terminar el ${f}`, noAntesDel: (f: string) => `No antes del ${f}`, fijar: 'Fijar fechas', fijas: 'Fechas fijas',
     horas: 'Horas', horasTip: 'Horas registradas / estimadas', sumaHijas: 'suma de las hijas',
+    porPersona: 'Por persona', porPersonaTitulo: 'Estimado por persona', porPersonaTip: 'Horas estimadas de cada responsable; el estimado de la tarea es la suma y el costo usa la tarifa de cada uno.',
+    estimadoDe: (n: string) => `Horas estimadas de ${n}`, errEstimado: 'Escriba horas entre 0 y 9999,99 (por ejemplo, 5 o 12,5).',
+    sinRepartir: 'sin repartir',
     iniciar: 'Iniciar el cronómetro en esta tarea', detener: 'Detener el cronómetro',
     iniciarTip: 'Cronómetro: mide el tiempo y lo lleva a su hoja de horas', detenerTip: 'Detener y guardar el tiempo en su hoja de horas',
     registrar: 'Registrar', horasHoy: 'Horas trabajadas hoy', hHoy: 'h hoy', guardar: 'Guardar', cancelar: 'Cancelar',
@@ -119,6 +126,9 @@ const TXT = {
     restriccion: 'Constraint', restriccionDeFecha: 'Date constraint', ninguna: 'None', laMueven: 'its dependencies move it',
     terminarEl: (f: string) => `Finish on ${f}`, noAntesDel: (f: string) => `Not before ${f}`, fijar: 'Fix dates', fijas: 'Fixed dates',
     horas: 'Hours', horasTip: 'Hours logged / estimated', sumaHijas: 'sum of the subtasks',
+    porPersona: 'Per person', porPersonaTitulo: 'Estimate per person', porPersonaTip: 'Estimated hours for each assignee; the task estimate is the sum and the cost uses each person’s rate.',
+    estimadoDe: (n: string) => `Estimated hours for ${n}`, errEstimado: 'Enter hours between 0 and 9999.99 (for example, 5 or 12.5).',
+    sinRepartir: 'not split',
     iniciar: 'Start the timer on this task', detener: 'Stop the timer',
     iniciarTip: 'Timer: measures the time and takes it to your timesheet', detenerTip: 'Stop and save the time in your timesheet',
     registrar: 'Log', horasHoy: 'Hours worked today', hHoy: 'h today', guardar: 'Save', cancelar: 'Cancel',
@@ -274,6 +284,8 @@ export interface PanelDeTareaV4Props {
   nombreEstado: Record<EstadoV6, string>;
   porId: Map<string, FilaDelPanelV4>;
   tarifaDe: (hoja: Task) => number;
+  /** Excel 47 · la tarifa de UNA persona: con 2+ responsables y su reparto, el costo planeado usa la de cada uno */
+  tarifaDePersona?: (id: string) => number | undefined;
   /** costo y tarifa: solo administradores, Finanzas y el gerente del proyecto */
   conCosto?: boolean;
   onCerrar: () => void;
@@ -296,7 +308,7 @@ export interface PanelDeTareaV4Props {
 }
 
 export function PanelDeTareaV4({
-  fila, es, cal, hoy, nombreProyecto, cifras, estados, nombreEstado, porId, tarifaDe, conCosto = true, onCerrar, onAbrirFicha, onIrA, onVerRiesgo,
+  fila, es, cal, hoy, nombreProyecto, cifras, estados, nombreEstado, porId, tarifaDe, tarifaDePersona, conCosto = true, onCerrar, onAbrirFicha, onIrA, onVerRiesgo,
   onEstado, onAvance, porConfirmar = false, errorAvance, onCambiarPadre, rama, acciones = {}, abrirDependencias: abrirDependencia = 0,
 }: PanelDeTareaV4Props) {
   const x = es ? TXT.es : TXT.en;
@@ -321,6 +333,7 @@ export function PanelDeTareaV4({
   const [editandoEstimado, setEditandoEstimado] = useState(false);
   const [editandoDesc, setEditandoDesc] = useState(false);
   const [errHoras, setErrHoras] = useState<string | null>(null);
+  const [errReparto, setErrReparto] = useState<string | null>(null);
   const [histAbierto, setHistAbierto] = useState(false);
   const [historial, setHistorial] = useState<EntradaDelHistorialV4[] | null>(null);
   const [, setTic] = useState(0);
@@ -329,7 +342,7 @@ export function PanelDeTareaV4({
   /* al abrir otra tarea: arriba, sin formularios abiertos, y su historial */
   useEffect(() => {
     caja.current?.scrollTo?.({ top: 0 });
-    setRegistrando(false); setErrHoras(null); setHistAbierto(false); setMenuMas(false); setHistorial(null);
+    setRegistrando(false); setErrHoras(null); setErrReparto(null); setHistAbierto(false); setMenuMas(false); setHistorial(null);
     setFechaAbierta(null); setEditandoEstimado(false); setEditandoDesc(false);
     let vivo = true;
     if (acciones.cargarHistorial) {
@@ -370,7 +383,10 @@ export function PanelDeTareaV4({
   const choque = e !== 'blocked' && !hecha ? abiertas.find((d) => finDe(d) >= inicio) : undefined;
   const pct = avanceDeTarea(t);
   const dur = duracionHabil(t, cal);
-  const planeado = hojasDe(t).reduce((a, h) => a + (((h as { effortMinutes?: number }).effortMinutes ?? 0) / 60) * (tarifaDe(h) || 0), 0);
+  const planeado = hojasDe(t).reduce((a, h) => a + costoPlaneadoDeHoja(h, tarifaDe, tarifaDePersona), 0);
+  /* Excel 47 · el reparto del estimado entre los responsables (2 o más) */
+  const responsables = asignadosDe(t);
+  const conReparto = !esNodo && !t.isMilestone && responsables.length >= 2;
   const persona = (t.assignees ?? [])[0];
   const masDeUno = (t.assignees ?? []).length > 1 ? ` +${t.assignees!.length - 1}` : '';
   const descripcion = String((t as { description?: string }).description ?? '').trim();
@@ -405,6 +421,15 @@ export function PanelDeTareaV4({
     if (!texto.trim()) { void guardar({ effortMinutes: 0 } as Partial<Task>); return; }
     const h = leerEstimado(texto);
     if (h != null) void guardar({ effortMinutes: Math.round(h * 60) } as Partial<Task>);
+  };
+  const editaReparto = editaCampos && !!acciones.onEstimadoDePersona;
+  const guardarEstimadoDe = (personaId: string, texto: string, antes: number) => {
+    const h = texto.trim() ? leerEstimado(texto) : 0;
+    if (h == null) { setErrReparto(x.errEstimado); return; }
+    setErrReparto(null);
+    const minutos = Math.round(h * 60);
+    if (minutos === antes) return;
+    void acciones.onEstimadoDePersona?.(t, personaId, minutos);
   };
   /* dependencias que se pueden añadir: ni ella, ni sus fases o padres, ni sus hijas, ni las que ya tiene */
   const opcionesDeDependencia: Opcion[] = [...porId.values()]
@@ -681,6 +706,42 @@ export function PanelDeTareaV4({
                 </dd>
               </>
             )}
+            {conReparto && (
+              <>
+                <dt className="dp-rep-dt" title={x.porPersonaTip}>{x.porPersonaTitulo}</dt>
+                <dd data-reparto-del-estimado="">
+                  <ul className="dp-rep" aria-label={x.porPersonaTip}>
+                    {responsables.map((p, i) => {
+                      const min = Math.max(0, Math.round(p.estimatedMinutes ?? 0));
+                      const nombre = p.name ?? '?';
+                      const tarifa = p.id ? (tarifaDePersona?.(p.id) ?? undefined) : undefined;
+                      return (
+                        <li key={p.id ?? i} data-persona={p.id ?? ''}>
+                          {avatar(p)}<span className="dp-rep-n" title={nombre}>{nombre}</span>
+                          {editaReparto && p.id ? (
+                            <span className="dp-log dp-rep-h">
+                              <input key={`${t.id}-${p.id}-${min}`} className={`input${errReparto ? ' bad' : ''}`} inputMode="decimal" maxLength={7}
+                                aria-label={x.estimadoDe(nombre)} data-estimado-de={p.id}
+                                defaultValue={min ? horasCortas(min / 60, es) : ''} placeholder={es ? '0,0' : '0.0'}
+                                onKeyDown={(ev) => {
+                                  if (ev.key === 'Enter') { ev.preventDefault(); ev.currentTarget.blur(); }
+                                  if (ev.key === 'Escape') { ev.preventDefault(); ev.stopPropagation(); ev.currentTarget.value = min ? horasCortas(min / 60, es) : ''; setErrReparto(null); ev.currentTarget.blur(); }
+                                }}
+                                onBlur={(ev) => guardarEstimadoDe(p.id!, ev.currentTarget.value, min)} />
+                              <span>h</span>
+                            </span>
+                          ) : (
+                            <span className="num dp-rep-h">{min ? `${horasCortas(min / 60, es)} h` : <span className="dp-none">{x.sinRepartir}</span>}</span>
+                          )}
+                          {conCosto && min > 0 && tarifa ? <span className="num dp-none dp-rep-c" data-costo-de={p.id}>{millones((min / 60) * tarifa, es)}</span> : null}
+                        </li>
+                      );
+                    })}
+                  </ul>
+                  {errReparto && <span className="dp-err" role="alert">{errReparto}</span>}
+                </dd>
+              </>
+            )}
             {costo}
             <dt>{x.prio}</dt>
             <dd>
@@ -908,6 +969,15 @@ export const CSS_PANEL_V4 = `
 .lista-v6 .dp4 .dp-log{flex-basis:100%;display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:2px 0 6px;font-size:12px;color:var(--dp-text2)}
 .lista-v6 .dp4 .dp-log .input{width:60px;height:28px;box-sizing:border-box;border:1px solid var(--dp-ctl-bd);border-radius:6px;background:var(--dp-card);color:var(--dp-text);font:400 13px var(--v4-ff-sans,inherit);font-variant-numeric:tabular-nums;text-align:right;padding:0 6px}
 .lista-v6 .dp4 .dp-log .dp-err{flex-basis:100%}
+/* Excel 47 · el reparto ocupa el ancho del panel (en la columna de la derecha no cabían nombre, horas y costo) */
+.lista-v6 .dp4 .dp-f dt.dp-rep-dt{grid-column:1/-1;min-height:0;padding-top:6px}
+.lista-v6 .dp4 .dp-f dd[data-reparto-del-estimado]{grid-column:1/-1}
+.lista-v6 .dp4 .dp-rep{list-style:none;margin:0;padding:0 0 4px;display:flex;flex-direction:column;gap:2px;flex-basis:100%}
+.lista-v6 .dp4 .dp-rep li{display:flex;align-items:center;gap:8px;min-height:30px}
+.lista-v6 .dp4 .dp-rep-n{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.lista-v6 .dp4 .dp-rep .dp-log{flex-basis:auto;padding:0;flex:none}
+.lista-v6 .dp4 .dp-rep-c{flex:none;min-width:56px;text-align:right;font-size:12px}
+.lista-v6 .dp4 .dp-f dd[data-reparto-del-estimado] > .dp-err{flex-basis:100%}
 .lista-v6 .dp4 .dp-btn{height:28px;padding:0 10px;border-radius:8px;border:1px solid var(--dp-btn-bd);background:var(--dp-card);color:var(--dp-text);font:inherit;font-size:12px;font-weight:500;cursor:pointer}
 .lista-v6 .dp4 .dp-btn.primary{border-color:var(--dp-brand);background:var(--dp-brand);color:var(--v4-on-brand,var(--v6-sobre-acento))}
 .lista-v6 .dp4 .dp-dep{width:100%;display:flex;flex-direction:column;gap:4px;padding:5px 0}

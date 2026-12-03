@@ -1113,7 +1113,7 @@ export function TableroV6({
         {filaPanel && (
           <PanelDeTareaV4 fila={filaPanel} es={es} cal={cal} hoy={hoy} nombreProyecto={nombreProyecto}
             cifras={cifras.get(filaPanel.t.id) ?? cifrasDe(filaPanel.t, tarifaDe, hoy)} estados={estados} nombreEstado={x.st} porId={nodos}
-            tarifaDe={tarifaDe} conCosto={conCosto} rama={ramaDelPanel || undefined}
+            tarifaDe={tarifaDe} tarifaDePersona={tarifaDePersona} conCosto={conCosto} rama={ramaDelPanel || undefined}
             onEstado={(t, e) => { if (e === 'done' && !mostrarHechas) onVista({ ...vista, mostrarHechas: true }); void mover(t, e); }}
             onAvance={(t, texto) => void fijarAvance(t, texto)} porConfirmar={porConfirmar.has(filaPanel.t.id)} errorAvance={errorAvance}
             onCambiarPadre={onCambiarPadre ? (t, padreId) => { const d = nodos.get(padreId); if (d) void cambiarPadre(t, d, estadoDeHoja(t)); } : undefined}

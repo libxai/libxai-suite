@@ -13,6 +13,7 @@
  * de las tareas: una hoja cuenta para su PRIMER responsable; sin responsable, se costea con la tarifa del espacio.
  */
 import { useMemo, useState, type ReactNode } from 'react';
+import { costoPlaneadoDeHoja } from './costoPlaneado';
 import type { Task } from '../../Gantt/types';
 import { estadoDeHoja, hojasDe, horasCortas, millones } from './reglasDeLaLista';
 
@@ -108,7 +109,8 @@ export function personasDelProyecto(tasks: Task[], tarifaDe: (h: Task) => number
     }
     p.reg += reg; p.est += est; p.costo += reg * tarifa;
     if (abierta) { p.abiertas += 1; if (!a) sinRespAbiertas += 1; }
-    planeado += est * tarifa;
+    /* Excel 47 · con reparto entre responsables, la tarifa de cada uno (la regla de la base, task_planned_cost) */
+    planeado += costoPlaneadoDeHoja(h, tarifaDe, tarifaDePersona);
   }
   const personas = [...m.values()].sort((a, b) => Number(a.sinResp) - Number(b.sinResp));
   const total = personas.reduce((t, p) => ({ abiertas: t.abiertas + p.abiertas, reg: t.reg + p.reg, est: t.est + p.est, costo: t.costo + p.costo }),
