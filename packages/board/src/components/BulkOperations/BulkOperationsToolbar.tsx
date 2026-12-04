@@ -43,6 +43,9 @@ export const BulkOperationsToolbar = memo<BulkOperationsToolbarProps>(
 
     if (selectedCards.length === 0) return null
 
+    /* Yesid, 4-dic (D2) · sin proveedor de idioma: manda el de la página (<html lang>), como en AddColumnButton. */
+    const es = !(typeof document !== 'undefined' && document.documentElement.lang?.startsWith('en'))
+
     const cardIds = selectedCards.map((card) => card.id)
 
     const handleUpdatePriority = (priority: Priority) => {
@@ -157,9 +160,9 @@ export const BulkOperationsToolbar = memo<BulkOperationsToolbarProps>(
                 <button
                   className="asakaa-bulk-toolbar-button"
                   onClick={() => setShowUserMenu(!showUserMenu)}
-                  title="Assign users"
+                  title={es ? 'Asignar personas' : 'Assign users'}
                 >
-                  <span className="text-sm">Assign</span>
+                  <span className="text-sm">{es ? 'Asignar' : 'Assign'}</span>
                 </button>
                 {showUserMenu && (
                   <div className="asakaa-bulk-menu">

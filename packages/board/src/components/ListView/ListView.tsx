@@ -2396,8 +2396,9 @@ export function ListView({
       {/* Table Container */}
       <div style={{ flex: '1 1 0%', overflow: 'auto', minHeight: 0 }}>
         <div style={{ width: '100%', minWidth: anchoMinimoTabla }}>
-          {/* List Header */}
+          {/* List Header · Yesid, 4-dic (D8): marcas para que Latty le ponga su letra (data-lista-cabecera) */}
           <div
+            data-lista-cabecera
             className={cn(
               "flex-shrink-0 flex items-center border-b text-[10px] font-bold uppercase tracking-wider sticky top-0 z-10",
               isDark ? "border-[#222] bg-[#1A1A1A] font-mono text-white/70" : "border-gray-200 bg-gray-50 text-gray-600"
@@ -2567,6 +2568,7 @@ export function ListView({
                     showColumnSelector && (isDark ? "bg-white/[0.05]" : "bg-gray-200")
                   )}
                   title={locale === 'es' ? 'Agregar columna' : 'Add column'}
+                  aria-label={locale === 'es' ? 'Agregar columna' : 'Add column'}
                 >
                   <Plus className="w-3 h-3" />
                 </button>
@@ -2649,15 +2651,15 @@ export function ListView({
                                 : <Folder className="w-4 h-4" style={{ color: isDark ? '#FFD60A' : '#B45309' }} />}
                             </span>
                             {task.wbsCode && (
-                              <span className="text-[10px] font-mono flex-shrink-0 mt-1" style={{ color: isDark ? '#FFD60A' : '#B45309' }}>
+                              <span data-codigo-wbs className="text-[10px] font-mono flex-shrink-0 mt-1" style={{ color: isDark ? '#FFD60A' : '#B45309' }}>
                                 {task.wbsCode}
                               </span>
                             )}
                             <div className={cn("flex min-w-0", compacta ? "flex-row items-baseline gap-2" : "flex-col")}>
-                              <span className={cn("text-[13px] font-bold uppercase tracking-wide", compacta && "truncate", isDark ? "text-white" : "text-gray-900")} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
+                              <span data-nombre-de-grupo className={cn("text-[13px] font-bold uppercase tracking-wide", compacta && "truncate", isDark ? "text-white" : "text-gray-900")} style={{ fontFamily: 'Inter, system-ui, sans-serif' }}>
                                 {task.name}
                               </span>
-                              <span className={cn(compacta ? "text-[12px] flex-shrink-0" : "text-[10px] font-mono", isDark ? "text-white/30" : "text-gray-500")}>
+                              <span data-cuenta-de-hijas className={cn(compacta ? "text-[12px] flex-shrink-0" : "text-[10px] font-mono", isDark ? "text-white/30" : "text-gray-500")}>
                                 ({subtaskCount} {locale === 'es' ? (subtaskCount === 1 ? 'Tarea' : 'Tareas') : (subtaskCount === 1 ? 'Item' : 'Items')})
                               </span>
                               {spi !== null && mostrarIndicadoresFinancieros && (
@@ -2833,7 +2835,7 @@ export function ListView({
                             {(task.wbsCode || task.taskCode) && (
                               <div className="flex items-center gap-1.5">
                                 {task.wbsCode && (
-                                  <span className={cn("text-[10px] font-mono", isDark ? "text-[#00E5CC]" : "text-[#00C4AE]")}>
+                                  <span data-codigo-wbs className={cn("text-[10px] font-mono", isDark ? "text-[#00E5CC]" : "text-[#00C4AE]")}>
                                     {task.wbsCode}
                                   </span>
                                 )}
@@ -2917,7 +2919,7 @@ export function ListView({
                         <span style={{ position: 'relative', display: 'inline-flex', alignItems: 'center' }}>
                           {renderCell(task, column)}
                           {showFillHandle && <span
-                            title="Arrastrá hacia abajo para aplicar a varias tareas"
+                            title={locale === 'es' ? 'Arrastra hacia abajo para aplicar a varias tareas' : 'Drag down to apply to several tasks'}
                             onMouseDown={(e) => handleFillDragStart(e, task.id, fillCol, index)}
                             style={{
                               position: 'absolute',
