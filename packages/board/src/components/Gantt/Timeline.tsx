@@ -21,6 +21,20 @@ function etiquetaDelEnlace(tipo: 'FS' | 'SS' | 'FF' | 'SF', desfase: number, loc
 }
 import { useGanttI18n } from './GanttI18nContext';
 
+/*
+ * Axon V2 (4-dic) · la cabecera llamaba a toLocaleDateString hasta 4 veces por semana o día del rango, y cada llamada arma
+ * un formateador nuevo (P25038, ~550 días: medio segundo con la CPU de un portátil medio). Uno por idioma y formato, y se
+ * reutiliza: `Intl.DateTimeFormat(locale, opciones).format(d)` da el mismo texto que `d.toLocaleDateString(locale, opciones)`
+ * cuando las opciones traen algún campo de fecha, como todas las de aquí.
+ */
+const formateadores = new Map<string, Intl.DateTimeFormat>();
+export function fechaConFormato(d: Date, locale: string | undefined, opciones: Intl.DateTimeFormatOptions): string {
+  const k = `${locale ?? ''}|${JSON.stringify(opciones)}`;
+  let f = formateadores.get(k);
+  if (!f) { f = new Intl.DateTimeFormat(locale, opciones); formateadores.set(k, f); }
+  return f.format(d);
+}
+
 interface TimelineProps {
   /** Mejora fuerte 6 · la ventana visible (px) para marcar las barras fuera de vista, y adónde ir. */
   ventanaVisible?: { izq: number; der: number } | null;
@@ -588,7 +602,7 @@ export function Timeline({
       if (timeScale === 'day') {
         result.push({
           date: new Date(current),
-          label: current.toLocaleDateString(locale, { day: 'numeric', month: 'short' }),
+          label: fechaConFormato(current, locale, { day: 'numeric', month: 'short' }),
           x,
         });
         current.setDate(current.getDate() + 1);
@@ -602,7 +616,7 @@ export function Timeline({
                 const fin = new Date(current);
                 fin.setDate(fin.getDate() + 6);
                 const es = String(locale).startsWith('es');
-                const mes = (d: Date) => d.toLocaleDateString(es ? 'es-CO' : 'en-US', { month: 'short' }).replace('.', '');
+                const mes = (d: Date) => fechaConFormato(d, es ? 'es-CO' : 'en-US', { month: 'short' }).replace('.', '');
                 const rango = es
                   ? (mes(current) === mes(fin) ? `${current.getDate()}–${fin.getDate()} ${mes(fin)}` : `${current.getDate()} ${mes(current)}–${fin.getDate()} ${mes(fin)}`)
                   : (mes(current) === mes(fin) ? `${mes(current)} ${current.getDate()}–${fin.getDate()}` : `${mes(current)} ${current.getDate()}–${mes(fin)} ${fin.getDate()}`);
@@ -612,7 +626,7 @@ export function Timeline({
             ? (() => {
                 const fin = new Date(current);
                 fin.setDate(fin.getDate() + 6);
-                const mes = (d: Date) => d.toLocaleDateString(locale, { month: 'short' });
+                const mes = (d: Date) => fechaConFormato(d, locale, { month: 'short' });
                 return mes(current) === mes(fin)
                   ? `${mes(current)} ${current.getDate()}–${fin.getDate()}`
                   : `${mes(current)} ${current.getDate()}–${mes(fin)} ${fin.getDate()}`;
@@ -627,7 +641,7 @@ export function Timeline({
         result.push({
           date: new Date(current),
           label: timeScale === 'quarter'
-            ? current.toLocaleDateString(locale, { month: 'short' }).replace('.', '')
+            ? fechaConFormato(current, locale, { month: 'short' }).replace('.', '')
             : `${String(locale).startsWith('es') ? 'T' : 'Q'}${trimestre}`,
           x,
         });
@@ -635,7 +649,7 @@ export function Timeline({
       } else {
         result.push({
           date: new Date(current),
-          label: current.toLocaleDateString(locale, { month: 'short', year: 'numeric' }),
+          label: fechaConFormato(current, locale, { month: 'short', year: 'numeric' }),
           x,
         });
         current.setMonth(current.getMonth() + 1);
@@ -664,7 +678,7 @@ export function Timeline({
   const esV6Largo = v6 && (timeScale === 'quarter' || timeScale === 'year');
   const anchoDia = dayWidth * zoom;
   const mismoDia = (a?: Date | null, b?: Date | null) => !!a && !!b && a.getFullYear() === b.getFullYear() && a.getMonth() === b.getMonth() && a.getDate() === b.getDate();
-  const mesCorto = (d: Date) => d.toLocaleDateString(locale, { month: 'short' }).replace('.', '');
+  const mesCorto = (d: Date) => fechaConFormato(d, locale, { month: 'short' }).replace('.', '');
   const semanasV6 = useMemo(() => {
     if (!esV6Dia) return [] as Array<{ x: number; etiqueta: string; num: number }>;
     const r: Array<{ x: number; etiqueta: string; num: number }> = [];
@@ -800,7 +814,7 @@ export function Timeline({
                   <g key={`mes-${i}`}>
                     {i > 0 && <line x1={h.x} y1={0} x2={h.x} y2={HEADER_HEIGHT} style={{ stroke: V6S.borde }} strokeWidth={1} />}
                     <text x={h.x + 8} y={13} dominantBaseline="middle" style={{ fill: V6S.texto2, fontSize: 12, fontWeight: 500, fontFamily: 'Geist, sans-serif' }}>
-                      {h.date.toLocaleDateString(locale, { month: 'long', year: 'numeric' })}
+                      {fechaConFormato(h.date, locale, { month: 'long', year: 'numeric' })}
                     </text>
                   </g>
                 );

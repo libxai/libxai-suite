@@ -2595,11 +2595,18 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
   }, [timeScale, zoom, startDate]);
 
   /* Gantt ronda 2 (Yesid) · R1 · la franja de filas que se dibujan: las visibles y 10 de margen a cada lado (al desplazar
-     rápido no se ve el borde). `null` mientras se exporta a imagen (`dibujarTodo`) o antes de medir: todas. */
+     rápido no se ve el borde). `null` (todas) solo mientras se exporta a imagen (`dibujarTodo`).
+     Axon V2 (4-dic) · antes de medir también eran todas: con 483 tareas, el primer cuadro pintaba las 483 filas y el
+     efecto que coloca el scroll forzaba su maquetación (1,1 s de pantalla congelada). Hasta medir, las que caben en la
+     ventana desde arriba, que es como se abre. */
   const [dibujarTodo, setDibujarTodo] = useState(false);
   const filasVisibles = useMemo(() => {
-    if (dibujarTodo || !ventanaVisible || ventanaVisible.abajo <= ventanaVisible.arriba) return null;
+    if (dibujarTodo) return null;
     const MARGEN = 10;
+    if (!ventanaVisible || ventanaVisible.abajo <= ventanaVisible.arriba) {
+      const alto = typeof window !== 'undefined' && window.innerHeight > 0 ? window.innerHeight : 1000;
+      return { desde: 0, hasta: Math.ceil(alto / rowHeight) + MARGEN };
+    }
     return {
       desde: Math.max(0, Math.floor(ventanaVisible.arriba / rowHeight) - MARGEN),
       hasta: Math.ceil(ventanaVisible.abajo / rowHeight) + MARGEN,

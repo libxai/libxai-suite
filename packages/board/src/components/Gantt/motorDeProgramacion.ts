@@ -291,6 +291,24 @@ export function diasDeCalendario(a: Date, b: Date): number {
   return Math.round((soloDia(b).getTime() - soloDia(a).getTime()) / MS_DIA);
 }
 
+/**
+ * Axon V2 (4-dic) · `diferenciaHabil(inicio, d, cal)` para muchas fechas `d`, recorriendo el calendario UNA vez de `inicio` a
+ * `tope` (el acumulado de hábiles). Da lo mismo que diferenciaHabil para cualquier fecha; las de fuera de [inicio, tope] se
+ * cuentan como siempre.
+ */
+export function contadorDeHabiles(inicio: Date, tope: Date, cal: Calendario): (d: Date) => number {
+  const base = soloDia(inicio);
+  const acumulado = new Map<number, number>([[base.getTime(), 0]]);
+  for (let d = masUno(base, 1), c = 0; d.getTime() <= soloDia(tope).getTime(); d = masUno(d, 1)) {
+    if (cal.esHabil(d)) c++;
+    acumulado.set(d.getTime(), c);
+  }
+  return (d: Date) => {
+    const v = acumulado.get(soloDia(d).getTime());
+    return v !== undefined ? v : diferenciaHabil(inicio, d, cal);
+  };
+}
+
 /** A19 · la holgura de una tarea, en días hábiles. */
 export interface HolguraDeTarea {
   /** Cuánto puede retrasarse sin mover el fin del proyecto. */
@@ -313,13 +331,14 @@ export function holguras(tareas: Task[], cal: Calendario): Map<string, HolguraDe
   if (todas.length === 0) return fuera;
   const inicioDelProyecto = todas.reduce((m, t) => (t.startDate! < m ? t.startDate! : m), todas[0]!.startDate!);
   const finDelProyecto = todas.reduce((m, t) => (t.endDate! > m ? t.endDate! : m), todas[0]!.endDate!);
-  const memo = new Map<number, number>();
-  const n = (d: Date) => {
-    const k = soloDia(d).getTime();
-    let v = memo.get(k);
-    if (v === undefined) { v = diferenciaHabil(inicioDelProyecto, d, cal); memo.set(k, v); }
-    return v;
-  };
+  /*
+   * Axon V2 (4-dic) · cada fecha distinta se contaba día a día desde el inicio del proyecto (diferenciaHabil): P25038, ~500
+   * fechas × ~550 días ≈ 275 000 consultas al calendario, medio segundo con la CPU de un portátil medio. Ahora se recorre el
+   * rango UNA vez y se guarda el acumulado: n(d) = hábiles en (inicio, d], lo mismo que diferenciaHabil. Una fecha anterior
+   * al inicio (un dato con el fin antes del comienzo) sigue por diferenciaHabil.
+   */
+  const tope = new Date(todas.reduce((m, t) => Math.max(m, t.startDate!.getTime(), t.endDate!.getTime()), inicioDelProyecto.getTime()));
+  const n = contadorDeHabiles(inicioDelProyecto, tope, cal);
   const ef = new Map(todas.map((t) => [t.id, { es: n(t.startDate!), ef: n(t.endDate!), dur: habilesEntre(t.startDate!, t.endDate!, cal) }]));
   const fin = n(finDelProyecto);
 
