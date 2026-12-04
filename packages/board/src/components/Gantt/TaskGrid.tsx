@@ -1821,7 +1821,8 @@ export function TaskGrid({
             onClick={() => setShowKeyboardHelp(!showKeyboardHelp)}
             className="p-1.5 rounded hover:bg-opacity-10 transition-colors"
             style={{ color: theme.textTertiary }}
-            title="Keyboard shortcuts"
+            title={esGrid ? 'Atajos de teclado' : 'Keyboard shortcuts'}
+            aria-label={esGrid ? 'Atajos de teclado' : 'Keyboard shortcuts'}
           >
             <Keyboard className="w-4 h-4" />
           </button>
@@ -2067,7 +2068,7 @@ export function TaskGrid({
               {renderCellContent(column, task, isNameColumn ? level : 0)}
               {showFillHandle && fillColumn && (
                 <div
-                  title="Arrastrá hacia abajo para aplicar a varias tareas"
+                  title={esGrid ? 'Arrastra hacia abajo para aplicar a varias tareas' : 'Drag down to apply to several tasks'}
                   onMouseDown={(e) => handleFillDragStart(e, task.id, fillColumn, index)}
                   style={{
                     position: 'absolute',

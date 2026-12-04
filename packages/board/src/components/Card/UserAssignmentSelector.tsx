@@ -174,7 +174,7 @@ export function UserAssignmentSelector({
         ref={buttonRef}
         onClick={() => isOpen ? setIsOpen(false) : openMenu()}
         className="flex items-center gap-1 p-0.5 rounded transition-all hover:bg-white/10 hover:scale-105 active:scale-95"
-        title={assignedUsers.length > 0 ? `${assignedUsers.length} assigned` : 'Assign users'}
+        title={assignedUsers.length > 0 ? (es ? `${assignedUsers.length} ${assignedUsers.length === 1 ? 'asignado' : 'asignados'}` : `${assignedUsers.length} assigned`) : (es ? 'Asignar personas' : 'Assign users')}
       >
         {assignedUsers.length > 0 ? (
           <div className="asakaa-avatar-group">
@@ -273,7 +273,7 @@ export function UserAssignmentSelector({
           {/* Header */}
           <div className="px-4 py-3 border-b" style={{ borderColor: 'var(--modal-v2-border, rgba(255, 255, 255, 0.1))' }}>
             <span className="text-xs font-bold uppercase tracking-wider" style={{ color: 'var(--modal-v2-text-secondary, rgba(255, 255, 255, 0.8))' }}>
-              Assign Users
+              {es ? 'Asignar personas' : 'Assign users'}
             </span>
           </div>
 

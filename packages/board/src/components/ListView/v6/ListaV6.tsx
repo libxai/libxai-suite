@@ -637,6 +637,16 @@ export function ListaV6({
      Esc no lo cierra». El campo ya no se apaga mientras se crea (readOnly en vez de disabled: no suelta el foco) y vuelve a
      tener el cursor al terminar; así Esc también le llega. */
   const campoNueva = useRef<HTMLInputElement | null>(null);
+  /* Yesid, 4-dic (P9) · seguía perdiendo el cursor tras Enter: la recarga de la app vuelve a pintar la tabla DESPUÉS del
+     requestAnimationFrame, y el desenfoque cerraba la fila (texto vacío). Durante 1,5 s tras crear, el campo recupera el
+     cursor en cada pintado y un desenfoque «sin destino» (la fila se repintó, nadie eligió otro control) no la cierra. Si
+     la persona pasa a otro control (Tab, clic), el plazo se anula y todo sigue como antes. */
+  const volverAlCampoHasta = useRef(0);
+  useEffect(() => {
+    if (!nueva || Date.now() > volverAlCampoHasta.current) return;
+    const c = campoNueva.current;
+    if (c && document.activeElement !== c) c.focus();
+  });
   const crearNueva = async () => {
     const nombre = textoNueva.trim();
     if (!nombre || !nueva || !onCrearTarea || creando) return;
@@ -646,6 +656,7 @@ export function ListaV6({
       if (bien !== false) setTextoNueva('');
     } finally {
       setCreando(false);
+      volverAlCampoHasta.current = Date.now() + 1500;
       requestAnimationFrame(() => campoNueva.current?.focus());
     }
   };
@@ -897,7 +908,11 @@ export function ListaV6({
                 if (e.key === 'Enter') { e.preventDefault(); void crearNueva(); }
                 if (e.key === 'Escape') { e.preventDefault(); setNueva(null); if (padreF) enfocar(padreF.t.id); }
               }}
-              onBlur={() => { if (!textoNueva.trim() && !creando) setNueva(null); }} />
+              onBlur={(e) => {
+                if (e.relatedTarget) volverAlCampoHasta.current = 0;
+                else if (Date.now() <= volverAlCampoHasta.current) return;
+                if (!textoNueva.trim() && !creando) setNueva(null);
+              }} />
             <span className="add-tip">{x.ayudaNueva}</span>
           </div>
         </td>
@@ -997,7 +1012,9 @@ export function ListaV6({
               <th className="col-plus" ref={cajaCols}>
                 <button type="button" className="col-plus-btn" aria-label={x.columnas} title={x.columnas} aria-expanded={menuCols}
                   onClick={() => setMenuCols((v) => !v)}>
-                  +{ocultas.size > 0 && !(ocultas.size === OCULTAS_POR_DEFECTO.length && OCULTAS_POR_DEFECTO.every((c) => ocultas.has(c))) && <span className="n">{ocultas.size}</span>}
+                  {/* Yesid, 4-dic (D7) · un «+» parecía «añadir tarea»; abre el menú de columnas */}
+                  <svg aria-hidden="true" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><rect x="3" y="3" width="18" height="18" rx="2" /><path d="M9 3v18M15 3v18" /></svg>
+                  {ocultas.size > 0 && !(ocultas.size === OCULTAS_POR_DEFECTO.length && OCULTAS_POR_DEFECTO.every((c) => ocultas.has(c))) && <span className="n">{ocultas.size}</span>}
                 </button>
                 {menuCols && (
                   <div className="cols-menu" role="menu" onKeyDown={(e) => { if (e.key === 'Escape') setMenuCols(false); }}>

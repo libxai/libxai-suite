@@ -212,6 +212,10 @@ export function StatusSelector({
           boxShadow: `0 0 0 2px ${statusColor}30 inset`,
         }}
         title={currentConfig.label}
+        /* Yesid, 4-dic (D7) · el botón de icono con nombre, y el desplegable declarado como menú */
+        aria-label={`${es ? 'Estado' : 'Status'}: ${currentConfig.label}`}
+        aria-haspopup="menu"
+        aria-expanded={isOpen}
       >
         <StatusIcon icon={currentConfig.icon} color={statusColor} />
       </button>
@@ -222,6 +226,8 @@ export function StatusSelector({
           <div
             ref={menuRef}
             className="status-selector-menu"
+            role="menu"
+            aria-label={es ? 'Estado' : 'Status'}
             style={{
               position: 'fixed',
               top: `${menuPosition.top}px`,
@@ -244,7 +250,7 @@ export function StatusSelector({
               className="text-[10px] font-bold uppercase tracking-wider"
               style={{ color: 'var(--modal-v2-text-secondary, rgba(255, 255, 255, 0.7))' }}
             >
-              Status
+              {es ? 'Estado' : 'Status'}
             </span>
           </div>
 
@@ -253,6 +259,9 @@ export function StatusSelector({
             {allStatuses.map((statusOption) => (
                 <button
                   key={statusOption.id}
+                  type="button"
+                  role="menuitemradio"
+                  aria-checked={status === statusOption.id}
                   onClick={() => handleSelect(statusOption.id)}
                   className="w-full px-3 py-2 flex items-center gap-2.5 text-sm font-medium transition-all active:scale-[0.98] status-option"
                   style={{
