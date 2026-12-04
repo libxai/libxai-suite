@@ -130,15 +130,18 @@ describe('Lista v4 · el pie «Costos del proyecto»', () => {
 });
 
 describe('Lista v4 · el total y la cabecera («una sola verdad»)', () => {
-  it('el «Fin» del total es el fin previsto de la cabecera; el del plan va en el globo', () => {
-    const { container } = montar({ finPrevisto: new Date(2026, 11, 14, 12) });
-    const fin = container.querySelector('tfoot [data-fin-previsto]') as HTMLElement;
-    expect(fin.textContent).toBe('14 dic');
-    expect(fin.getAttribute('title')).toMatch(/Fin previsto: 14 dic[\s\S]*plan vigente termina el/);
+  /* A5 (Axon, 4-dic) · AJUSTADA: antes el total enseñaba el fin previsto y el plan iba en el globo; Yesid pide la misma
+     clase de fecha que las filas (la del plan) y el previsto, en el globo */
+  it('el «Fin» del total es el del plan, como las filas; el previsto va en el globo', () => {
+    const { container } = montar({ finPrevisto: new Date(2027, 10, 29, 12) });
+    const fin = container.querySelector('tfoot [data-fin-del-total]') as HTMLElement;
+    expect(fin.textContent).not.toMatch(/29 nov/);
+    expect(fin.getAttribute('data-fin-previsto')).toMatch(/29 nov/);
+    expect(fin.getAttribute('title')).toMatch(/^Fin del plan: [\s\S]*Fin previsto: 29 nov/);
   });
   it('sin fin previsto, el del plan, como antes', () => {
     const { container } = montar();
-    expect((container.querySelector('tfoot [data-fin-previsto]') as HTMLElement).getAttribute('title')).toBeNull();
+    expect((container.querySelector('tfoot [data-fin-del-total]') as HTMLElement).getAttribute('title')).toBeNull();
   });
 });
 

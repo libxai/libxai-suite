@@ -130,7 +130,7 @@ const TXT = {
     malEst: 'Escriba las horas estimadas, por ejemplo 40 o 8,5.', arrastre: 'Arrastre hacia arriba o abajo para aplicar a varias tareas',
     rellenadas: (k: number) => (k === 1 ? '1 tarea actualizada.' : `${k} tareas actualizadas.`), rellenoFallo: (k: number) => `No se pudo actualizar ${k === 1 ? '1 tarea' : `${k} tareas`}.`,
     dur: 'Duración', avance: 'Avance', horas: 'Horas', costo: 'Costo', total: 'Total del proyecto', columnas: 'Ver u ocultar columnas',
-    finPrevistoTip: (p: string, plan: string) => `Fin previsto: ${p}, con lo vencido corrido. El plan vigente termina el ${plan}.`,
+    finDelTotalTip: (plan: string, p: string) => `Fin del plan: ${plan} (la última tarea, como en las filas). Fin previsto: ${p}, con lo vencido corrido.`,
     tips: {
       who: 'Responsable de la tarea', st: 'Estado de la tarea; el de una fase o tarea padre se calcula con sus hijas',
       s: 'Fecha de inicio', e: 'Fecha de fin; en rojo, vencida (días hábiles del calendario del proyecto)',
@@ -181,7 +181,7 @@ const TXT = {
     malEst: 'Type the estimated hours, for example 40 or 8.5.', arrastre: 'Drag up or down to apply to several tasks',
     rellenadas: (k: number) => (k === 1 ? '1 task updated.' : `${k} tasks updated.`), rellenoFallo: (k: number) => `Could not update ${k === 1 ? '1 task' : `${k} tasks`}.`,
     dur: 'Duration', avance: 'Progress', horas: 'Hours', costo: 'Cost', total: 'Project total', columnas: 'Show or hide columns',
-    finPrevistoTip: (p: string, plan: string) => `Forecast end: ${p}, with overdue work moved forward. The current plan ends on ${plan}.`,
+    finDelTotalTip: (plan: string, p: string) => `Plan end: ${plan} (the last task, as in the rows). Forecast end: ${p}, with overdue work moved forward.`,
     tips: {
       who: 'Task owner', st: 'Task status; a phase’s or parent task’s comes from its subtasks',
       s: 'Start date', e: 'End date; in red, overdue (working days of the project calendar)',
@@ -1108,14 +1108,15 @@ export function ListaV6({
               {columnas.map((c) => {
                 if (c === 's') return <td key={c} className="num dt">{fechasDelProyecto.ini ? fechaCorta(fechasDelProyecto.ini, idioma, hoy) : '—'}</td>;
                 if (c === 'e') {
-                  /* v4 · «una sola verdad»: el fin previsto de la cabecera; el del plan, en el globo si difiere */
-                  const fin = finPrevisto ?? fechasDelProyecto.fin;
+                  /* A5 (Axon, 4-dic) · el total mostraba el pronóstico (29 nov 2027) y las filas, la fecha planeada: el total
+                     va con la misma clase de fecha que las filas (el fin de la última tarea); el previsto, en el globo si
+                     difiere. Antes (v4, «una sola verdad») era al revés. */
                   const plan = fechasDelProyecto.fin;
                   const difiere = !!finPrevisto && !!plan && fechaCorta(finPrevisto, idioma, hoy) !== fechaCorta(plan, idioma, hoy);
                   return (
-                    <td key={c} className="num dt" data-fin-previsto
-                      title={difiere ? x.finPrevistoTip(fechaCorta(finPrevisto!, idioma, hoy), fechaCorta(plan!, idioma, hoy)) : undefined}>
-                      {fin ? fechaCorta(fin, idioma, hoy) : '—'}
+                    <td key={c} className="num dt" data-fin-del-total data-fin-previsto={finPrevisto ? fechaCorta(finPrevisto, idioma, hoy) : undefined}
+                      title={difiere ? x.finDelTotalTip(fechaCorta(plan!, idioma, hoy), fechaCorta(finPrevisto!, idioma, hoy)) : undefined}>
+                      {plan ? fechaCorta(plan, idioma, hoy) : '—'}
                     </td>
                   );
                 }
@@ -1437,5 +1438,11 @@ export const CSS_LISTA_V4 = `
 }
 @container lista-v6 (max-width:599px){
   .lista-v6.lista-v4 .dp4{width:100%;border-left:0}
+  /* D1 (Axon, 4-dic) · a 390 px la columna Tarea (fija, 320 px como mínimo) tapaba Responsable, Estado, Fin y Avance al
+     desplazar: en el celular se suelta (sigue fija arriba y abajo, no a la izquierda) y es más angosta */
+  .lista-v6.lista-v4 .lt .c1{left:auto;width:220px;min-width:200px;max-width:240px}
+  .lista-v6.lista-v4 .lt tbody tr.sel>td.c1{box-shadow:none}
 }
+/* D4 (Axon, 4-dic) · 12 px como mínimo en la Lista de Asakaa: iniciales, rombo de hito, kbd y contador de columnas */
+.lista-v6.lista-v4 .avatar,.lista-v4 .cell .hito,.lista-v6.lista-v4 .lv-ayuda kbd,.lista-v6.lista-v4 .col-plus-btn .n,.lista-v6.lista-v4 .leyenda,.lista-v6.lista-v4 .rtab th{font-size:12px}
 `;

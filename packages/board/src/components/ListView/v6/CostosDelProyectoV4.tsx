@@ -305,7 +305,7 @@ export const CSS_COSTOS_V4 = `
 .lista-v6 details.fin .rtab td{height:32px;padding:0 12px 0 0;border-top:1px solid var(--fn-soft);white-space:nowrap}
 .lista-v6 details.fin .rtab th:last-child,.lista-v6 details.fin .rtab td:last-child{padding-right:0}
 .lista-v6 details.fin .rtab .who{display:flex;align-items:center;gap:8px;color:var(--fn-text)}
-.lista-v6 details.fin .rtab .avatar{width:22px;height:22px;margin:0;font-size:11px}
+.lista-v6 details.fin .rtab .avatar{width:22px;height:22px;margin:0;font-size:12px}
 .lista-v6 details.fin .rtab .num{text-align:right;font-family:var(--v4-ff-sans,inherit);font-variant-numeric:tabular-nums}
 .lista-v6 details.fin .rtab .unit{color:var(--fn-text3)}
 .lista-v6 details.fin .rtab tfoot td{color:var(--fn-text);font-weight:600;border-top-color:var(--fn-border)}
