@@ -935,7 +935,7 @@ export const CSS_PANEL_V4 = `
 .lista-v6 .dp4 .dp-f dd{margin:0;min-height:32px;display:flex;align-items:center;gap:6px 8px;flex-wrap:wrap;min-width:0;color:var(--dp-text);font-size:13px}
 .lista-v6 .dp4 .dp-f .num{color:var(--dp-text)}
 .lista-v6 .dp4 .dp-none{color:var(--dp-text3)}
-.lista-v6 .dp4 .avatar{width:22px;height:22px;border-radius:50%;background:var(--dp-soft);border:1px solid var(--dp-border);color:var(--dp-text2);display:inline-grid;place-items:center;font-size:11px;font-weight:600;flex:none}
+.lista-v6 .dp4 .avatar{width:22px;height:22px;border-radius:50%;background:var(--dp-soft);border:1px solid var(--dp-border);color:var(--dp-text2);display:inline-grid;place-items:center;font-size:12px;font-weight:600;flex:none}
 .lista-v6 .dp4 .avatar.none{border:1px dashed var(--dp-ctl-bd);background:none;color:var(--dp-text3)}
 .lista-v6 .dp4 .chip-red{display:inline-flex;align-items:center;height:20px;padding:0 7px;border-radius:6px;border:1px solid var(--dp-red-bd);background:var(--dp-red-bg);color:var(--dp-red);font:500 12px var(--v4-ff-sans,inherit);font-variant-numeric:tabular-nums;white-space:nowrap}
 .lista-v6 .dp4 .locked{display:inline-flex;align-items:center;gap:5px;color:var(--dp-text3);font-size:12px;white-space:nowrap;cursor:help}
@@ -1006,7 +1006,7 @@ export const CSS_PANEL_V4 = `
 .lista-v6 .dp4 .hl .hw{color:var(--dp-text3);font-variant-numeric:tabular-nums;white-space:nowrap}
 .lista-v6 .dp4 .hl .ht{color:var(--dp-text2);min-width:0}
 .lista-v6 .dp4 .hl .ht b{color:var(--dp-text);font-weight:500}
-.lista-v6 .dp4 .hl .horg{height:18px;display:inline-flex;align-items:center;padding:0 7px;border-radius:999px;background:var(--dp-soft);color:var(--dp-text2);font-size:11px;font-weight:500;white-space:nowrap;cursor:help}
+.lista-v6 .dp4 .hl .horg{height:18px;display:inline-flex;align-items:center;padding:0 7px;border-radius:999px;background:var(--dp-soft);color:var(--dp-text2);font-size:12px;font-weight:500;white-space:nowrap;cursor:help}
 .lista-v6 .dp4 .dp-foot{display:flex;flex-direction:column;gap:6px}
 .lista-v6 .dp4 .cbox{height:36px;border:1px solid var(--dp-ctl-bd);border-radius:8px;display:flex;align-items:center;padding:0 10px;color:var(--dp-text3);font:inherit;font-size:13px;width:100%;text-align:left;background:var(--dp-card);cursor:text}
 @container lista-v6 (max-width:1479px){.lista-v6 .dp4{width:340px}}
