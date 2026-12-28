@@ -108,6 +108,10 @@ export interface ListaV6Props {
   /** E15 · «Duplicar» y «Eliminar» del menú contextual (la app confirma el borrado) */
   onDuplicar?: (t: Task) => void;
   onEliminar?: (t: Task) => void;
+  /** Yesid, 26-dic (P24, P25) · una tarea recién creada fuera de la tabla («New task»): abre sus fases, la lleva a la vista y
+   *  la resalta unos segundos. `vez` cambia en cada pedido (la misma tarea se puede pedir dos veces). Si aún no está en
+   *  `tasks` (llega con la recarga), espera a que llegue. */
+  revelar?: { id: string; vez: number } | null;
 }
 
 interface Fila {
@@ -169,6 +173,7 @@ const TXT = {
     menuDe: (n: string) => `Acciones de «${n}»`,
     esHito: 'Hito', anadir: 'Añadir tarea', anadirEn: (n: string) => `Añadir subtarea en «${n}»`, nombreNueva: 'Nombre de la tarea nueva',
     ayudaNueva: 'Enter crea la tarea (y deja escribir otra); Esc cancela.',
+    esperando: (n: number) => (n === 1 ? '1 tarea más espera: Enter la vuelve a intentar.' : `${n} tareas más esperan: Enter las vuelve a intentar.`),
     fuera: (n: string, p: string) => `«${n}» sale de «${p}».`,
   },
   en: {
@@ -220,6 +225,7 @@ const TXT = {
     anadir: 'Add task', anadirEn: (n: string) => `Add subtask in “${n}”`, nombreNueva: 'Name of the new task',
     esHito: 'Milestone',
     ayudaNueva: 'Enter creates the task (and lets you type another); Esc cancels.',
+    esperando: (n: number) => (n === 1 ? '1 more task is waiting: Enter tries again.' : `${n} more tasks are waiting: Enter tries again.`),
     fuera: (n: string, p: string) => `“${n}” is out of “${p}”.`,
   },
 };
@@ -253,7 +259,7 @@ export function ListaV6({
   tasks: tasksProp, es, cal, tarifaDe, monedaCodigo, conCosto: conCostoProp = true, onAbrir, seleccionada = null, claveColumnas, pie, hoy: hoyProp,
   avanceTotal, vista: vistaProp, onVista, onRegistrarHoras, peticionColumnas, nombreProyecto,
   tarifaDePersona, onVerRecursos, onVerRiesgo, salud, panel, onGuardarEstado, filtros: filtrosProp, onFiltros, finPrevisto, onCambiarPadre,
-  onCrearTarea, onDuplicar, onEliminar,
+  onCrearTarea, onDuplicar, onEliminar, revelar = null,
 }: ListaV6Props) {
   const x = es ? TXT.es : TXT.en;
   const idioma = es ? 'es' : 'en';
@@ -490,6 +496,28 @@ export function ListaV6({
   };
   irARef.current = irA;
 
+  /* Yesid, 26-dic (P24, P25) · la tarea recién creada con «New task»: sus fases se abren, baja hasta ella y se resalta 3 s
+     (no abre el panel). Espera a que llegue con la recarga; el temporizador va en una ref para que una recarga no lo corte. */
+  const [recien, setRecien] = useState<string | null>(null);
+  const reveladaVez = useRef<number | null>(null);
+  const relojRecien = useRef<ReturnType<typeof setTimeout> | null>(null);
+  useEffect(() => {
+    if (!revelar || reveladaVez.current === revelar.vez) return;
+    const f = porId.get(revelar.id);
+    if (!f) return;
+    reveladaVez.current = revelar.vez;
+    setPlegadas((p) => { const n = new Set(p); f.ancestros.forEach((a) => n.delete(a)); return n; });
+    setActiva(revelar.id);
+    setRecien(revelar.id);
+    const id = revelar.id;
+    requestAnimationFrame(() => requestAnimationFrame(() => {
+      tbody.current?.querySelector<HTMLElement>(`tr[data-id="${CSS.escape(id)}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+    }));
+    if (relojRecien.current) clearTimeout(relojRecien.current);
+    relojRecien.current = setTimeout(() => setRecien((r) => (r === id ? null : r)), 3000);
+  }, [revelar, porId]);
+  useEffect(() => () => { if (relojRecien.current) clearTimeout(relojRecien.current); }, []);
+
   /* guía v4 · el panel cambia el estado y el avance de una hoja (la regla del %: al completar, 100; al reabrir, se conserva
    * y queda «por confirmar») */
   const [porConfirmar, setPorConfirmar] = useState<Set<string>>(new Set());
@@ -647,18 +675,53 @@ export function ListaV6({
     const c = campoNueva.current;
     if (c && document.activeElement !== c) c.focus();
   });
-  const crearNueva = async () => {
-    const nombre = textoNueva.trim();
-    if (!nombre || !nueva || !onCrearTarea || creando) return;
+  /* Yesid, 26-dic (P26) · «escribir M1 y Enter; un segundo después, M2 y Enter: M2 desaparece sin aviso». Mientras se
+     creaba una, el campo quedaba de solo lectura y lo que se escribía (y su Enter) se perdía. Ahora el campo nunca se
+     bloquea: cada Enter pone la tarea en una COLA y deja el campo vacío; la cola se crea en orden, de a una. Si una falla,
+     la cola para, su nombre vuelve al campo (la app ya avisó del error) y las que venían detrás esperan al siguiente Enter:
+     no se pierde ninguna ni cambia el orden. */
+  const cola = useRef<Array<{ nombre: string; padre: string | null }>>([]);
+  const colaEnPausa = useRef(false);
+  const [enEspera, setEnEspera] = useState(0);
+  const crearRef = useRef(onCrearTarea);
+  crearRef.current = onCrearTarea;
+  const creandoRef = useRef(false);
+  const vaciarCola = async () => {
+    if (creandoRef.current) return;
+    creandoRef.current = true;
     setCreando(true);
     try {
-      const bien = await onCrearTarea(nombre, nueva.padre);
-      if (bien !== false) setTextoNueva('');
+      while (cola.current.length > 0 && !colaEnPausa.current) {
+        const sig = cola.current[0]!;
+        let bien: boolean | void = false;
+        try { bien = await crearRef.current?.(sig.nombre, sig.padre); } catch { bien = false; }
+        cola.current.shift();
+        if (bien === false) {
+          colaEnPausa.current = cola.current.length > 0;
+          setTextoNueva((t) => (t.trim() ? `${sig.nombre} ${t}` : sig.nombre));
+          break;
+        }
+        /* deja que la app pinte la tarea recién creada antes de la siguiente (su posición sale de la lista al día) */
+        await new Promise((r) => setTimeout(r, 0));
+      }
     } finally {
+      creandoRef.current = false;
       setCreando(false);
+      setEnEspera(colaEnPausa.current ? cola.current.length : 0);
       volverAlCampoHasta.current = Date.now() + 1500;
       requestAnimationFrame(() => campoNueva.current?.focus());
     }
+  };
+  const crearNueva = () => {
+    const nombre = textoNueva.trim();
+    if (!nombre || !nueva || !onCrearTarea) return;
+    /* tras un fallo, el nombre que volvió al campo va PRIMERO: así se conserva el orden en que se escribieron */
+    if (colaEnPausa.current) { cola.current.unshift({ nombre, padre: nueva.padre }); colaEnPausa.current = false; }
+    else cola.current.push({ nombre, padre: nueva.padre });
+    setEnEspera(0);
+    setTextoNueva('');
+    volverAlCampoHasta.current = Date.now() + 1500;
+    void vaciarCola();
   };
   /* la fila de escritura va detrás de la última fila visible de su padre */
   const trasDe = useMemo(() => {
@@ -900,20 +963,25 @@ export function ListaV6({
           <div className="cell">
             {nivel > 0 && <span className="gd" style={{ ['--n' as string]: nivel }} aria-hidden="true" />}
             <span className="ind" />
-            <input ref={campoNueva} autoFocus type="text" value={textoNueva} readOnly={creando} aria-busy={creando || undefined} aria-label={etiqueta} placeholder={x.nombreNueva}
+            <input ref={campoNueva} autoFocus type="text" value={textoNueva} aria-busy={creando || undefined} aria-label={etiqueta} placeholder={x.nombreNueva}
               title={x.ayudaNueva} maxLength={500}
               onChange={(e) => setTextoNueva(e.target.value)}
               onKeyDown={(e) => {
                 e.stopPropagation();
-                if (e.key === 'Enter') { e.preventDefault(); void crearNueva(); }
-                if (e.key === 'Escape') { e.preventDefault(); setNueva(null); if (padreF) enfocar(padreF.t.id); }
+                if (e.key === 'Enter') { e.preventDefault(); crearNueva(); }
+                if (e.key === 'Escape') {
+                  e.preventDefault();
+                  /* lo que ya se está creando sigue; lo que esperaba tras un fallo, se descarta con la fila */
+                  if (colaEnPausa.current) { cola.current = []; colaEnPausa.current = false; setEnEspera(0); }
+                  setNueva(null); if (padreF) enfocar(padreF.t.id);
+                }
               }}
               onBlur={(e) => {
                 if (e.relatedTarget) volverAlCampoHasta.current = 0;
                 else if (Date.now() <= volverAlCampoHasta.current) return;
-                if (!textoNueva.trim() && !creando) setNueva(null);
+                if (!textoNueva.trim() && !creando && cola.current.length === 0) setNueva(null);
               }} />
-            <span className="add-tip">{x.ayudaNueva}</span>
+            <span className="add-tip" aria-live="polite">{enEspera > 0 ? x.esperando(enEspera) : x.ayudaNueva}</span>
           </div>
         </td>
       </tr>
@@ -1048,7 +1116,7 @@ export function ListaV6({
               const ruta = [...f.ancestros.map((a) => porId.get(a)?.t.name ?? ''), t.name].join(' › ');
               const nivel = agrupar ? f.nivel : f.nivel - (f.ancestros.length - ancestrosVisibles(f).length);
               const fila = (
-                <tr key={t.id} data-id={t.id} className={`${f.esFase ? 'grp' : padre ? 'par' : 'task'}${(enPanel ?? seleccionada) === t.id ? ' sel' : ''}${relleno?.ids.has(t.id) ? ' en-relleno' : ''}`}
+                <tr key={t.id} data-id={t.id} className={`${f.esFase ? 'grp' : padre ? 'par' : 'task'}${(enPanel ?? seleccionada) === t.id ? ' sel' : ''}${relleno?.ids.has(t.id) ? ' en-relleno' : ''}${recien === t.id ? ' recien' : ''}`}
                   tabIndex={tabActiva ? 0 : -1} aria-level={nivel + 1} aria-expanded={padre ? abierta : undefined}
                   aria-selected={(enPanel ?? seleccionada) === t.id}
                   onClick={() => { setActiva(t.id); if (f.esFase && agrupar) alternar(f); else setEnPanel(t.id); }}
@@ -1382,6 +1450,8 @@ export const CSS_LISTA_V4 = `
 .lista-v6.lista-v4 .lt .dt{font-size:13px}
 .lista-v6.lista-v4 .lt tbody tr.sel>td{background:color-mix(in srgb,var(--lv-card),var(--lv-brand) 8%)}
 .lista-v6.lista-v4 .lt tbody tr.sel>td.c1{box-shadow:inset 2px 0 0 var(--lv-brand)}
+.lista-v6.lista-v4 .lt tbody tr.recien>td{background:color-mix(in srgb,var(--lv-card),var(--lv-brand) 18%);transition:background .6s ease-out}
+.lista-v6.lista-v4 .lt tbody tr.recien>td.c1{box-shadow:inset 3px 0 0 var(--lv-brand)}
 .lista-v6.lista-v4 .lt tr.grp td,.lista-v6.lista-v4 .lt tr.par td{font-weight:400}
 .lista-v6.lista-v4 .lt tr.grp .nm,.lista-v6.lista-v4 .lt tr.par .nm{font-weight:600}
 .lista-v6.lista-v4 .lt tr.grp .num,.lista-v6.lista-v4 .lt tr.par .num{color:var(--lv-text);font-weight:400}

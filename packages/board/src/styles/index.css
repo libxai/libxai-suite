@@ -1110,3 +1110,11 @@
   color: var(--placeholder-color, rgba(255, 255, 255, 0.35));
   opacity: 1;
 }
+
+/* Yesid, 26-dic (P25) · GanttBoardRef.highlightTask: la fila recién creada se resalta unos segundos (el azul de la marca
+   si la app lo define; si no, el de siempre) */
+[data-task-row].gantt-fila-recien {
+  background-color: color-mix(in srgb, transparent, var(--v4-brand, #2563eb) 18%) !important;
+  box-shadow: inset 3px 0 0 var(--v4-brand, #2563eb);
+  transition: background-color .6s ease-out;
+}

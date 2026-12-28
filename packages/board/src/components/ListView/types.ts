@@ -503,6 +503,9 @@ export interface ListViewConfig {
   onCambiarPadreV4?: (t: import('../Gantt/types').Task, padre: string | null, posicion: number) => boolean | void | Promise<boolean | void>;
   /** E15 (Yesid, 17-nov) · «+ Añadir tarea» en la tabla v4 y «Agregar subtarea» del menú: crea la tarea con ese nombre al final de su padre (null = raíz). Duplicar y eliminar salen de callbacks.onTaskDuplicate / onTaskDelete. */
   onCrearTareaV4?: (nombre: string, padre: string | null) => boolean | void | Promise<boolean | void>;
+  /** Yesid, 26-dic (P24, P25) · Lista v4: la tarea recién creada fuera de la tabla («New task») se abre, se lleva a la vista y
+   *  se resalta; `vez` cambia en cada pedido. */
+  revelarTareaV4?: { id: string; vez: number } | null;
   /** guía v4 · los filtros de la barra de la Lista */
   filtrosV4?: import('./v6/ListaV6').FiltrosDeLaListaV4;
   onFiltrosV4?: (f: import('./v6/ListaV6').FiltrosDeLaListaV4) => void;

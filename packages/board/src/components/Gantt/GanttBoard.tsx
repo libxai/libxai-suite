@@ -1211,9 +1211,17 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
 
     // ==================== UI Methods ====================
     scrollToTask: (id: string) => {
-      // Find task index in flattened list
-      const flatTasks = ganttUtils.flattenTasks(localTasks);
-      const index = flatTasks.findIndex((t) => t.id === id);
+      /* Yesid, 26-dic (P25) · el índice de la fila entre las VISIBLES: contaba también las hijas de las fases plegadas y
+         bajaba de más. */
+      const visibles: Task[] = [];
+      const recorrer = (ts: Task[]) => {
+        [...ts].sort((a, b) => (a.position ?? 0) - (b.position ?? 0)).forEach((t) => {
+          visibles.push(t);
+          if (t.subtasks?.length && t.isExpanded !== false) recorrer(t.subtasks);
+        });
+      };
+      recorrer(localTasks);
+      const index = visibles.findIndex((t) => t.id === id);
 
       if (index !== -1 && gridScrollRef.current) {
         const scrollTop = index * rowHeight;
@@ -1224,25 +1232,38 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
       }
     },
 
+    /* Yesid, 26-dic (P25) · era un no-op: resalta la fila (la del listado y su barra) unos segundos */
     highlightTask: (id: string, duration = 2000) => {
-      // TODO: Implement visual highlighting - currently a no-op
-      void id;
-      void duration;
+      if (typeof document === 'undefined') return;
+      const marcar = () => {
+        const filas = document.querySelectorAll<HTMLElement>(`[data-task-row="${CSS.escape(id)}"]`);
+        filas.forEach((f) => f.classList.add('gantt-fila-recien'));
+        setTimeout(() => filas.forEach((f) => f.classList.remove('gantt-fila-recien')), duration);
+        return filas.length > 0;
+      };
+      if (!marcar()) requestAnimationFrame(() => requestAnimationFrame(() => { marcar(); }));
     },
 
+    /* Yesid, 26-dic (P25) · abre la tarea Y las fases que la contienen, y lo recuerda: antes solo cambiaba el estado local y
+       la siguiente recarga (la de crear la tarea, o la de otra persona) la volvía a plegar. */
     expandTask: (id: string) => {
       setLocalTasks((prev) => {
-        const expand = (tasks: Task[]): Task[] => {
-          return tasks.map((task) => {
-            if (task.id === id) {
-              return { ...task, isExpanded: true };
-            }
-            if (task.subtasks) {
-              return { ...task, subtasks: expand(task.subtasks) };
-            }
-            return task;
-          });
+        const camino = (tasks: Task[], ruta: string[]): string[] | null => {
+          for (const t of tasks) {
+            if (t.id === id) return [...ruta, t.id];
+            const dentro = t.subtasks?.length ? camino(t.subtasks, [...ruta, t.id]) : null;
+            if (dentro) return dentro;
+          }
+          return null;
         };
+        const abrir = new Set(camino(prev, []) ?? []);
+        if (abrir.size === 0) return prev;
+        abrir.forEach((a) => expandedStatesRef.current.set(a, true));
+        saveExpandedStatesToStorage();
+        const expand = (tasks: Task[]): Task[] => tasks.map((task) => {
+          const subtasks = task.subtasks ? expand(task.subtasks) : task.subtasks;
+          return abrir.has(task.id) ? { ...task, isExpanded: true, subtasks } : (subtasks !== task.subtasks ? { ...task, subtasks } : task);
+        });
         return expand(prev);
       });
     },
