@@ -215,6 +215,7 @@ export { CostosDelProyectoV4, personasDelProyecto } from './components/ListView/
 export { costoPlaneadoDeHoja, tieneReparto } from './components/ListView/v6/costoPlaneado'
 export type { SaludDelPieV4 } from './components/ListView/v6/CostosDelProyectoV4'
 export { FILTROS_LISTA_V4_VACIOS } from './components/ListView/v6/ListaV6'
+export { FestivosDelCalendarioV4 } from './components/Gantt/CalendarioDeFechaV4'
 export type { FiltrosDeLaListaV4 } from './components/ListView/v6/ListaV6'
 // Maquetas v3 (Yesid) · el menú Vista de la Lista v6
 export { VISTA_V6_POR_DEFECTO } from './components/ListView'

@@ -9,11 +9,19 @@
  * Semana de lunes a domingo, fines de semana atenuados, hoy con aro, la elegida en la marca. ←/→ un día, ↑/↓ una
  * semana (cambia de mes sola), Enter/Espacio elige, Escape y Tab cierran. «Quitar la fecha» en el pie.
  */
-import { useEffect, useRef, useState } from 'react';
+import { createContext, useContext, useEffect, useRef, useState } from 'react';
 import type { KeyboardEvent as KeyboardEventReact } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 
 const dos = (n: number) => String(n).padStart(2, '0');
+
+/**
+ * P13 (Yesid, 26-dic): «el calendario del panel de la tarea no marca festivos; el de la tabla del Gantt sí». Los
+ * calendarios que no reciben `festivos` (panel de tarea, celdas de la Lista) los toman de aquí: la app envuelve su vista
+ * con `<FestivosDelCalendarioV4 value={{ 'AAAA-MM-DD': 'Nombre' }}>`.
+ */
+const FestivosCtx = createContext<Readonly<Record<string, string>>>({});
+export const FestivosDelCalendarioV4 = FestivosCtx.Provider;
 export const isoLocal = (d: Date) => `${d.getFullYear()}-${dos(d.getMonth() + 1)}-${dos(d.getDate())}`;
 const deIso = (iso: string) => { const [a = 0, m = 1, d = 1] = iso.split('-').map(Number); return new Date(a, m - 1, d); };
 const moverDias = (iso: string, n: number) => { const d = deIso(iso); d.setDate(d.getDate() + n); return isoLocal(d); };
@@ -40,7 +48,9 @@ export interface CalendarioDeFechaV4Props {
   festivos?: Readonly<Record<string, string>>;
 }
 
-export function CalendarioDeFechaV4({ valor, alElegir, alBorrar, alCerrar, es, hoy, festivos = {} }: CalendarioDeFechaV4Props) {
+export function CalendarioDeFechaV4({ valor, alElegir, alBorrar, alCerrar, es, hoy, festivos: festivosProp }: CalendarioDeFechaV4Props) {
+  const delContexto = useContext(FestivosCtx);
+  const festivos = festivosProp ?? delContexto;
   const hoyIso = hoy ?? isoLocal(new Date());
   const valorIso = valor && !isNaN(valor.getTime()) ? isoLocal(valor) : null;
   const [foco, setFoco] = useState<string>(valorIso ?? hoyIso);

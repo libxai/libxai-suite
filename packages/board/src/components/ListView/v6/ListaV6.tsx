@@ -125,7 +125,7 @@ interface Fila {
 
 const TXT = {
   es: {
-    tareas: 'tareas', tarea: 'tarea', ocultas: 'completadas ocultas', aLaVista: 'completadas a la vista', oculta1: 'completada oculta', aLaVista1: 'completada a la vista', mostrar: 'Mostrar', ocultar: 'Ocultar',
+    de: 'de', tareas: 'tareas', tarea: 'tarea', ocultas: 'completadas ocultas', aLaVista: 'completadas a la vista', oculta1: 'completada oculta', aLaVista1: 'completada a la vista', mostrar: 'Mostrar', ocultar: 'Ocultar',
     vencidas: 'vencidas', vencida: 'vencida', ver: 'Ver', filtrando: 'Filtrando: vencidas', quitar: 'Quitar el filtro de vencidas',
     plegar: 'Plegar todo', desplegar: 'Desplegar todo', wbs: 'Tarea', resp: 'Responsable', estado: 'Estado', inicio: 'Inicio', fin: 'Fin',
     registradas: 'Registradas', estimadas: 'Estimadas', uso: '% de horas',
@@ -177,7 +177,7 @@ const TXT = {
     fuera: (n: string, p: string) => `«${n}» sale de «${p}».`,
   },
   en: {
-    tareas: 'tasks', tarea: 'task', ocultas: 'completed hidden', aLaVista: 'completed shown', oculta1: 'completed hidden', aLaVista1: 'completed shown', mostrar: 'Show', ocultar: 'Hide',
+    de: 'of', tareas: 'tasks', tarea: 'task', ocultas: 'completed hidden', aLaVista: 'completed shown', oculta1: 'completed hidden', aLaVista1: 'completed shown', mostrar: 'Show', ocultar: 'Hide',
     vencidas: 'overdue', vencida: 'overdue', ver: 'View', filtrando: 'Filtering: overdue', quitar: 'Clear the overdue filter',
     plegar: 'Collapse all', desplegar: 'Expand all', wbs: 'Task', resp: 'Owner', estado: 'Status', inicio: 'Start', fin: 'End',
     registradas: 'Logged', estimadas: 'Estimated', uso: '% of hours',
@@ -384,6 +384,8 @@ export function ListaV6({
     }
     return ok;
   }, [soloVencidas, f4.estados, f4.responsables, f4.conRiesgo, todas, hoy]);
+  /* P27 (Yesid, 26-dic): «arriba dice 25 tareas y la tabla está vacía». Con un filtro, cuenta las que pasan: «3 de 25». */
+  const nAbiertasEnElFiltro = enElFiltro ? hojas.filter((f) => enElFiltro.has(f.t.id) && estados.get(f.t.id) !== 'done').length : nAbiertas;
   /* filtrar por «Completada» enseña las completadas aunque estén ocultas */
   const verHechas = mostrarHechas || f4.estados.includes('done');
 
@@ -1005,7 +1007,8 @@ export function ListaV6({
           {f4.conRiesgo && (
             <span className="fchip">{x.fRiesgo}<button type="button" aria-label={`${x.quitarFiltro}: ${x.fRiesgo}`} onClick={() => onFiltros?.({ ...f4, conRiesgo: false })}>×</button></span>
           )}
-          <span className="mono">{nAbiertas}</span> {nAbiertas === 1 ? x.tarea : x.tareas}
+          <span className="mono" data-abiertas-en-el-filtro={enElFiltro ? nAbiertasEnElFiltro : undefined}>{nAbiertasEnElFiltro}</span>
+          {enElFiltro && nAbiertasEnElFiltro !== nAbiertas ? <> {x.de} <span className="mono">{nAbiertas}</span></> : null} {nAbiertas === 1 ? x.tarea : x.tareas}
           {nHechas > 0 && (
             <>
               <span className="sep" aria-hidden="true">·</span>
