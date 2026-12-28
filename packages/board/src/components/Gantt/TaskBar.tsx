@@ -889,7 +889,9 @@ export function TaskBar({
         const msPerDay = 86400000;
 
         const blStartDays = (blStartMs - rangeStartMs) / msPerDay;
-        const blDurationDays = (blEndMs - blStartMs) / msPerDay;
+        // P5 (Yesid, 26-dic) · +1 como la barra de la tarea (Timeline): el día de fin va incluido. Sin él, una línea base
+        // recién capturada terminaba un día antes que su barra (2-ene → 1-ene).
+        const blDurationDays = (blEndMs - blStartMs) / msPerDay + 1;
         const blX = blStartDays * dayWidth;
         const blWidth = Math.max(blDurationDays * dayWidth, dayWidth);
 

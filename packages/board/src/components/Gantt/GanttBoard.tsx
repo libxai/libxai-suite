@@ -1496,6 +1496,9 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
     config.onTaskToggleExpand?.(taskId);
   }, [config, saveExpandedStatesToStorage]);
 
+  /* P2 · handleTaskDateChange se declara más abajo y usa localTasks: handleTaskUpdate la llama por esta ref. */
+  const fechasConCascada = useRef<((task: Task, inicio: Date, fin: Date, extra?: Partial<Task>) => void) | null>(null);
+
   // Handle task updates from context menu (memoized)
   const handleTaskUpdate = useCallback((taskId: string, updates: Partial<Task>) => {
     /* N25 (2ª revisión de Yesid, 19-nov): «Poner el inicio después del fin da "Error updating task", sin más». Un inicio
@@ -1525,6 +1528,23 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
       const shouldContinue = onBeforeTaskUpdate(taskId, updates);
       if (shouldContinue === false) {
         return; // Cancel the update
+      }
+    }
+
+    /* P2 (Yesid, 26-dic) · «Cambiar el fin de Construcción desde la columna End no mueve Entrega; al arrastrar la barra sí».
+       Una fecha cambiada desde la tabla, el modal o la IA pasa por el mismo camino que la barra: la tarea cumple sus
+       enlaces y las sucesoras se empujan en días hábiles (handleTaskDateChange). Lo demás que traiga el cambio va con ella. */
+    if (previa?.startDate && previa?.endDate && !previa.segments && !previa.fijada && ('startDate' in updates || 'endDate' in updates)) {
+      const dia = (d: Date | string | undefined) => { if (!d) return null; const x = new Date(d); return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime(); };
+      const nuevoInicio = updates.startDate ?? previa.startDate;
+      const nuevoFin = updates.endDate ?? previa.endDate;
+      if (nuevoInicio && nuevoFin && (dia(nuevoInicio) !== dia(previa.startDate) || dia(nuevoFin) !== dia(previa.endDate)) && fechasConCascada.current) {
+        const { startDate: _i, endDate: _f, ...resto } = updates;
+        fechasConCascada.current(previa, new Date(nuevoInicio), new Date(nuevoFin), resto);
+        const despues = { ...previa, ...resto, startDate: new Date(nuevoInicio), endDate: new Date(nuevoFin) } as Task;
+        onAfterTaskUpdate?.(despues);
+        if (resto.progress !== undefined && previa.progress !== undefined && resto.progress !== previa.progress) onProgressChange?.(taskId, previa.progress, resto.progress);
+        return;
       }
     }
 
@@ -1764,7 +1784,7 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
 
   // When you move a task, all dependent tasks are automatically rescheduled
   // This is BETTER than DHTMLX - they require manual configuration
-  const handleTaskDateChange = useCallback((task: Task, newStart: Date, newEnd: Date) => {
+  const handleTaskDateChange = useCallback((task: Task, newStart: Date, newEnd: Date, extra?: Partial<Task>) => {
     /* A17 · fijada: no se mueve. La barra vuelve a su sitio sola: aquí no cambia nada. */
     if (task.fijada) { config?.onTareaFijada?.(task); return; }
     /* QA Asakaa E14 + mejora fuerte 5: la tarea cumple TODOS sus enlaces (FS/SS/FF/SF con su
@@ -1793,6 +1813,7 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
           // This is critical for split tasks - we must keep the updated segments
           return {
             ...t,
+            ...extra,
             startDate: newStart,
             endDate: newEnd,
             ...(task.segments && { segments: task.segments }) // Preserve segments if they exist
@@ -1827,7 +1848,7 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
     setLocalTasks(updatedTasks);
 
     // v0.8.1: Pass full updated task object including segments
-    const updatedTask = { ...task, startDate: newStart, endDate: newEnd };
+    const updatedTask = { ...task, ...extra, startDate: newStart, endDate: newEnd };
 
     // v1.4.18: If creating a new bar (task had no dates), call config.onTaskDateChange
     // This allows the parent app to persist the new dates to the database
@@ -1858,6 +1879,7 @@ export const GanttBoard = forwardRef<GanttBoardRef, GanttBoardProps>(function Ga
       }
     }
   }, [localTasks, onTaskUpdate, onDependentTasksScheduled, config]);
+  fechasConCascada.current = handleTaskDateChange;
 
   /* A15 · «Ajustar al proyecto»: del primer inicio al último fin que se ve. */
   const ajustarAlProyecto = useCallback(() => {
